@@ -1,20 +1,33 @@
-import React, { useState } from "react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import React, { useState, useEffect } from "react";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer,
+} from "recharts";
 
 export default function App() {
   const [data, setData] = useState({
     grade: "",
+    date: "",
     t1: "", t2: "", t3: "",
     i1: "", i2: "", i3: "",
-    l1: "", l2: "", l3: ""
+    l1: "", l2: "", l3: "",
   });
 
-  const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
-  const [logData, setLogData] = useState([]);
-  const [monthlyData, setMonthlyData] = useState([]);
-  const [maxDay, setMaxDay] = useState(null);
-  const [bestGrade, setBestGrade] = useState(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("furnaceData");
+    if (saved) setHistory(JSON.parse(saved));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("furnaceData", JSON.stringify(history));
+  }, [history]);
 
   const handleChange = (e) => {
     setData({ ...data, [e.target.name]: e.target.value });
@@ -26,188 +39,229 @@ export default function App() {
     const l1 = +data.l1, l2 = +data.l2, l3 = +data.l3;
 
     const avgTemp = (t1 + t2 + t3) / 3;
+    const avgCurrent = (i1 + i2 + i3) / 3;
+    const avgLevel = (l1 + l2 + l3) / 3;
 
     let status = "NORMAL";
-    let alerts = [];
 
-    // 🔥 Temperature
-    if (avgTemp >= 250) {
-      status = "DANGER";
-      alerts.push("🔥 Temperature in DANGER zone");
-    } else if (avgTemp > 225) {
-      status = "CRITICAL";
-      alerts.push("High temperature (CRITICAL)");
-    } else if (avgTemp > 200) {
-      status = "WARNING";
-      alerts.push("Temperature rising (WARNING)");
-    }
+    if (avgTemp >= 250) status = "DANGER";
+    else if (avgTemp >= 225) status = "CRITICAL";
+    else if (avgTemp >= 200) status = "WARNING";
 
-    // ⚡ Current
-    [i1, i2, i3].forEach((v, i) => {
-      if (v < 175 || v > 185) alerts.push(`E${i + 1} current out of range`);
+    if (avgCurrent < 175 || avgCurrent > 185) status = "WARNING";
+    if (avgLevel < 80 || avgLevel > 100) status = "WARNING";
+
+    const newEntry = {
+      ...data,
+      avgTemp,
+      avgCurrent,
+      avgLevel,
+      status,
+    };
+
+    setHistory((prev) => [...prev, newEntry]);
+
+    setData({
+      grade: "",
+      date: "",
+      t1: "", t2: "", t3: "",
+      i1: "", i2: "", i3: "",
+      l1: "", l2: "", l3: "",
     });
-
-    // ⚙️ Level
-    [l1, l2, l3].forEach((v, i) => {
-      if (v < 80 || v > 100) alerts.push(`E${i + 1} level out of range`);
-    });
-
-    // 🤖 Risk
-    let risk = Math.min(100, (avgTemp / 250) * 100);
-    let riskLevel = risk > 70 ? "HIGH" : risk > 40 ? "MEDIUM" : "LOW";
-
-    setResult({ avg: avgTemp, status, alerts, risk, riskLevel });
-
-    setHistory([...history, { time: history.length + 1, avgTemp }]);
-
-    const today = new Date().toISOString().split("T")[0];
-    const newEntry = { date: today, grade: data.grade, avgTemp };
-    const updatedLog = [...logData, newEntry];
-    setLogData(updatedLog);
-
-    // Monthly aggregation
-    const grouped = {};
-    updatedLog.forEach(r => {
-      const key = r.date + "_" + r.grade;
-      if (!grouped[key]) grouped[key] = { ...r, total: 0, count: 0 };
-      grouped[key].total += r.avgTemp;
-      grouped[key].count++;
-    });
-
-    setMonthlyData(Object.values(grouped).map(g => ({
-      date: g.date,
-      grade: g.grade,
-      avgTemp: g.total / g.count
-    })));
-
-    // Highest day
-    setMaxDay(updatedLog.reduce((a, b) => a.avgTemp > b.avgTemp ? a : b));
-
-    // Best grade
-    const stats = {};
-    updatedLog.forEach(r => {
-      if (!stats[r.grade]) stats[r.grade] = { total: 0, count: 0 };
-      stats[r.grade].total += r.avgTemp;
-      stats[r.grade].count++;
-    });
-
-    let best = null, lowest = Infinity;
-    for (let g in stats) {
-      const avg = stats[g].total / stats[g].count;
-      if (avg < lowest) { lowest = avg; best = g; }
-    }
-
-    setBestGrade({ grade: best, avgTemp: lowest });
   };
 
-  const getStatusColor = () => {
-    if (!result) return "#1e293b";
-    return result.status === "NORMAL" ? "#14532d" :
-           result.status === "WARNING" ? "#78350f" :
-           result.status === "CRITICAL" ? "#7f1d1d" :
-           "#450a0a";
+  const clearData = () => {
+    if (window.confirm("Delete all data?")) {
+      localStorage.removeItem("furnaceData");
+      setHistory([]);
+    }
   };
+
+  const chartData = history.map((d) => ({
+    name: `${d.grade} (${d.date})`,
+    avgTemp: d.avgTemp || 0,
+  }));
 
   return (
-    <div style={{ padding: 20, background: "#0f172a", color: "white", minHeight: "100vh" }}>
+    <div style={styles.page}>
+      <h1 style={styles.title}>⚡ SAF Composite Dashboard</h1>
 
-      <h1 style={{ textAlign: "center", color: "#38bdf8" }}>
-        ⚡ SAF Smart Furnace Dashboard
-      </h1>
+      {/* TOP SECTION */}
+      <div style={styles.topGrid}>
 
-      {/* INPUT CARDS */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 20 }}>
+        {/* LEFT PANEL */}
+        <div style={styles.glassCard}>
+          <h2>⚙️ Furnace Inputs</h2>
 
-        <div style={{ background: "#1e293b", padding: 15, borderRadius: 10 }}>
-          <h3 style={{ color: "#f97316" }}>🌡️ Temperature</h3>
-          <input name="t1" placeholder="E1" onChange={handleChange} /><br />
-          <input name="t2" placeholder="E2" onChange={handleChange} /><br />
-          <input name="t3" placeholder="E3" onChange={handleChange} />
-        </div>
+          <div style={styles.kpiGrid}>
+            <Input label="Grade" name="grade" value={data.grade} onChange={handleChange} />
+            <Input label="Date" type="date" name="date" value={data.date} onChange={handleChange} />
 
-        <div style={{ background: "#1e293b", padding: 15, borderRadius: 10 }}>
-          <h3 style={{ color: "#22c55e" }}>⚡ Current</h3>
-          <input name="i1" placeholder="E1" onChange={handleChange} /><br />
-          <input name="i2" placeholder="E2" onChange={handleChange} /><br />
-          <input name="i3" placeholder="E3" onChange={handleChange} />
-        </div>
+            <Input label="Temp E1" name="t1" value={data.t1} onChange={handleChange} />
+            <Input label="Temp E2" name="t2" value={data.t2} onChange={handleChange} />
+            <Input label="Temp E3" name="t3" value={data.t3} onChange={handleChange} />
 
-        <div style={{ background: "#1e293b", padding: 15, borderRadius: 10 }}>
-          <h3 style={{ color: "#a78bfa" }}>⚙️ Level</h3>
-          <input name="l1" placeholder="E1" onChange={handleChange} /><br />
-          <input name="l2" placeholder="E2" onChange={handleChange} /><br />
-          <input name="l3" placeholder="E3" onChange={handleChange} />
-        </div>
-      </div>
+            <Input label="Current E1" name="i1" value={data.i1} onChange={handleChange} />
+            <Input label="Current E2" name="i2" value={data.i2} onChange={handleChange} />
+            <Input label="Current E3" name="i3" value={data.i3} onChange={handleChange} />
 
-      <input
-        name="grade"
-        placeholder="Enter Grade"
-        onChange={handleChange}
-        style={{ marginTop: 20, padding: 8 }}
-      />
-
-      <br />
-      <button onClick={analyze} style={{
-        marginTop: 15,
-        padding: "10px 20px",
-        background: "#38bdf8",
-        border: "none",
-        borderRadius: 6
-      }}>
-        Analyze
-      </button>
-
-      {/* RESULT */}
-      {result && (
-        <div style={{
-          marginTop: 20,
-          padding: 20,
-          borderRadius: 10,
-          background: getStatusColor()
-        }}>
-          <h2>Status: {result.status}</h2>
-          <p>Avg Temp: {result.avg.toFixed(2)}</p>
-          <p>Risk: {result.risk.toFixed(1)}% ({result.riskLevel})</p>
-
-          <ul>
-            {result.alerts.map((a, i) => <li key={i}>{a}</li>)}
-          </ul>
-        </div>
-      )}
-
-      {/* GRAPH */}
-      <h2 style={{ marginTop: 30, color: "#38bdf8" }}>📈 Monthly Trend</h2>
-      <LineChart width={700} height={300} data={monthlyData}>
-        <CartesianGrid stroke="#334155" />
-        <XAxis dataKey="date" stroke="#94a3b8" />
-        <YAxis />
-        <Tooltip />
-        <Line dataKey="avgTemp" stroke="#22c55e" />
-      </LineChart>
-
-      {/* ANALYTICS */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 20 }}>
-
-        {maxDay && (
-          <div style={{ background: "#7f1d1d", padding: 15, borderRadius: 10 }}>
-            <h3>🔥 Highest Temp Day</h3>
-            <p>{maxDay.date}</p>
-            <p>{maxDay.grade}</p>
-            <p>{maxDay.avgTemp}</p>
+            <Input label="Level E1" name="l1" value={data.l1} onChange={handleChange} />
+            <Input label="Level E2" name="l2" value={data.l2} onChange={handleChange} />
+            <Input label="Level E3" name="l3" value={data.l3} onChange={handleChange} />
           </div>
-        )}
 
-        {bestGrade && (
-          <div style={{ background: "#14532d", padding: 15, borderRadius: 10 }}>
-            <h3>🤖 Best Grade</h3>
-            <p>{bestGrade.grade}</p>
-            <p>{bestGrade.avgTemp.toFixed(2)}</p>
-          </div>
-        )}
+          <button style={styles.primaryBtn} onClick={analyze}>Analyze</button>
+          <button style={styles.dangerBtn} onClick={clearData}>Clear Data</button>
+        </div>
+
+        {/* RIGHT GRAPH */}
+        <div style={styles.glassCard}>
+          <h2>📊 Temperature Trend</h2>
+
+          <ResponsiveContainer width="100%" height={350}>
+            <LineChart data={chartData}>
+              <CartesianGrid stroke="#333" />
+              <XAxis dataKey="name" stroke="#aaa" />
+              <YAxis stroke="#aaa" />
+              <Tooltip />
+              <Line type="monotone" dataKey="avgTemp" stroke="#00eaff" strokeWidth={3} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
 
       </div>
 
+      {/* DATA TABLE */}
+      <div style={styles.glassCard}>
+        <h2>📋 Data Log</h2>
+
+        <table style={styles.table}>
+          <thead>
+            <tr>
+              <th>Grade</th>
+              <th>Date</th>
+              <th>Temp</th>
+              <th>Current</th>
+              <th>Level</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {history.map((d, i) => (
+              <tr key={i}>
+                <td>{d.grade}</td>
+                <td>{d.date}</td>
+                <td>{d.avgTemp?.toFixed(2)}</td>
+                <td>{d.avgCurrent?.toFixed(2)}</td>
+                <td>{d.avgLevel?.toFixed(2)}</td>
+                <td style={{ color: getColor(d.status) }}>{d.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
+
+/* INPUT COMPONENT */
+const Input = ({ label, ...props }) => (
+  <div style={styles.inputBox}>
+    <label style={styles.label}>{label}</label>
+    <input style={styles.input} {...props} />
+  </div>
+);
+
+/* STATUS COLOR */
+const getColor = (s) => {
+  if (s === "DANGER") return "#ff4d4d";
+  if (s === "CRITICAL") return "#ffa500";
+  if (s === "WARNING") return "#ffd700";
+  return "#00ff9f";
+};
+
+/* STYLES */
+const styles = {
+  page: {
+    background: "radial-gradient(circle at top,#0a0f2c,#020617)",
+    minHeight: "100vh",
+    padding: "20px",
+    color: "white",
+    fontFamily: "Segoe UI",
+  },
+
+  title: {
+    textAlign: "center",
+    color: "#00eaff",
+    marginBottom: "20px",
+    letterSpacing: "1px",
+  },
+
+  topGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "20px",
+  },
+
+  glassCard: {
+    background: "rgba(15,23,42,0.6)",
+    backdropFilter: "blur(10px)",
+    borderRadius: "16px",
+    padding: "20px",
+    boxShadow: "0 0 25px rgba(0,255,255,0.2)",
+    border: "1px solid rgba(255,255,255,0.05)",
+  },
+
+  kpiGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3,1fr)",
+    gap: "10px",
+  },
+
+  inputBox: {
+    display: "flex",
+    flexDirection: "column",
+  },
+
+  label: {
+    fontSize: "11px",
+    color: "#94a3b8",
+    marginBottom: "3px",
+  },
+
+  input: {
+    padding: "10px",
+    borderRadius: "8px",
+    border: "none",
+    background: "#020617",
+    color: "white",
+  },
+
+  primaryBtn: {
+    marginTop: "15px",
+    padding: "12px",
+    width: "100%",
+    background: "linear-gradient(90deg,#00eaff,#6366f1)",
+    border: "none",
+    borderRadius: "10px",
+    color: "white",
+    fontWeight: "bold",
+  },
+
+  dangerBtn: {
+    marginTop: "10px",
+    padding: "12px",
+    width: "100%",
+    background: "#ef4444",
+    border: "none",
+    borderRadius: "10px",
+    color: "white",
+    fontWeight: "bold",
+  },
+
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+  },
+};
