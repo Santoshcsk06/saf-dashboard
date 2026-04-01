@@ -16,24 +16,36 @@ export default function App() {
     t1: "", t2: "", t3: "",
     i1: "", i2: "", i3: "",
     l1: "", l2: "", l3: "",
+    production: "",
+    barytes: "",
   });
 
   const [history, setHistory] = useState([]);
 
+  // ✅ LOAD DATA
   useEffect(() => {
-    const saved = localStorage.getItem("furnaceData");
-    if (saved) setHistory(JSON.parse(saved));
+    try {
+      const saved = localStorage.getItem("furnaceData");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setHistory(parsed);
+      }
+    } catch (e) {
+      console.log("Load error", e);
+    }
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem("furnaceData", JSON.stringify(history));
-  }, [history]);
 
   const handleChange = (e) => {
     setData({ ...data, [e.target.name]: e.target.value });
   };
 
+  // ✅ ANALYZE + SAVE
   const analyze = () => {
+    if (!data.grade || !data.date) {
+      alert("Enter Grade & Date");
+      return;
+    }
+
     const t1 = +data.t1, t2 = +data.t2, t3 = +data.t3;
     const i1 = +data.i1, i2 = +data.i2, i3 = +data.i3;
     const l1 = +data.l1, l2 = +data.l2, l3 = +data.l3;
@@ -56,10 +68,16 @@ export default function App() {
       avgTemp,
       avgCurrent,
       avgLevel,
+      production: +data.production || 0,
+      barytes: +data.barytes || 0,
       status,
     };
 
-    setHistory((prev) => [...prev, newEntry]);
+    setHistory((prev) => {
+      const updated = [...prev, newEntry];
+      localStorage.setItem("furnaceData", JSON.stringify(updated));
+      return updated;
+    });
 
     setData({
       grade: "",
@@ -67,6 +85,8 @@ export default function App() {
       t1: "", t2: "", t3: "",
       i1: "", i2: "", i3: "",
       l1: "", l2: "", l3: "",
+      production: "",
+      barytes: "",
     });
   };
 
@@ -84,88 +104,114 @@ export default function App() {
 
   return (
     <div style={styles.page}>
-      <h1 style={styles.title}>⚡ SAF Composite Dashboard</h1>
+      <h1 style={styles.title}>SAF MONITORING DASHBOARD</h1>
 
-      {/* TOP SECTION */}
       <div style={styles.topGrid}>
 
-        {/* LEFT PANEL */}
+        {/* INPUT PANEL */}
         <div style={styles.glassCard}>
           <h2>⚙️ Furnace Inputs</h2>
 
-          <div style={styles.kpiGrid}>
+          <div style={styles.row}>
             <Input label="Grade" name="grade" value={data.grade} onChange={handleChange} />
             <Input label="Date" type="date" name="date" value={data.date} onChange={handleChange} />
+          </div>
 
-            <Input label="Temp E1" name="t1" value={data.t1} onChange={handleChange} />
-            <Input label="Temp E2" name="t2" value={data.t2} onChange={handleChange} />
-            <Input label="Temp E3" name="t3" value={data.t3} onChange={handleChange} />
+          {/* 3 COLUMN GRID */}
+          <div style={styles.mainGrid}>
 
-            <Input label="Current E1" name="i1" value={data.i1} onChange={handleChange} />
-            <Input label="Current E2" name="i2" value={data.i2} onChange={handleChange} />
-            <Input label="Current E3" name="i3" value={data.i3} onChange={handleChange} />
+            {/* TEMP */}
+            <div>
+              <h4 style={styles.sub}>🌡️ Temperature</h4>
+              <Input label="E1" name="t1" value={data.t1} onChange={handleChange} />
+              <Input label="E2" name="t2" value={data.t2} onChange={handleChange} />
+              <Input label="E3" name="t3" value={data.t3} onChange={handleChange} />
+            </div>
 
-            <Input label="Level E1" name="l1" value={data.l1} onChange={handleChange} />
-            <Input label="Level E2" name="l2" value={data.l2} onChange={handleChange} />
-            <Input label="Level E3" name="l3" value={data.l3} onChange={handleChange} />
+            {/* CURRENT */}
+            <div>
+              <h4 style={styles.sub}>⚡ Current</h4>
+              <Input label="E1" name="i1" value={data.i1} onChange={handleChange} />
+              <Input label="E2" name="i2" value={data.i2} onChange={handleChange} />
+              <Input label="E3" name="i3" value={data.i3} onChange={handleChange} />
+            </div>
+
+            {/* LEVEL */}
+            <div>
+              <h4 style={styles.sub}>⚙️ Level</h4>
+              <Input label="E1" name="l1" value={data.l1} onChange={handleChange} />
+              <Input label="E2" name="l2" value={data.l2} onChange={handleChange} />
+              <Input label="E3" name="l3" value={data.l3} onChange={handleChange} />
+            </div>
+
+          </div>
+
+          <div style={styles.row}>
+            <Input label="Production (kgs)" name="production" value={data.production} onChange={handleChange} />
+            <Input label="Barytes (kgs)" name="barytes" value={data.barytes} onChange={handleChange} />
           </div>
 
           <button style={styles.primaryBtn} onClick={analyze}>Analyze</button>
           <button style={styles.dangerBtn} onClick={clearData}>Clear Data</button>
         </div>
 
-        {/* RIGHT GRAPH */}
+        {/* GRAPH */}
         <div style={styles.glassCard}>
           <h2>📊 Temperature Trend</h2>
-
           <ResponsiveContainer width="100%" height={350}>
             <LineChart data={chartData}>
-              <CartesianGrid stroke="#333" />
+              <CartesianGrid stroke="#2a2a2a" />
               <XAxis dataKey="name" stroke="#aaa" />
               <YAxis stroke="#aaa" />
               <Tooltip />
-              <Line type="monotone" dataKey="avgTemp" stroke="#00eaff" strokeWidth={3} />
+              <Line dataKey="avgTemp" stroke="#00eaff" strokeWidth={3} />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
       </div>
 
-      {/* DATA TABLE */}
+      {/* TABLE */}
       <div style={styles.glassCard}>
         <h2>📋 Data Log</h2>
 
         <table style={styles.table}>
-          <thead>
-            <tr>
-              <th>Grade</th>
-              <th>Date</th>
-              <th>Temp</th>
-              <th>Current</th>
-              <th>Level</th>
-              <th>Status</th>
-            </tr>
-          </thead>
+  <thead>
+    <tr>
+      <th>Grade</th>
+      <th>Date</th>
+      <th>Temp</th>
+      <th>Current</th>
+      <th>Level</th>
+      <th>Production</th>
+      <th>Barytes</th>
+      <th>Status</th>
+    </tr>
+  </thead>
 
-          <tbody>
-            {history.map((d, i) => (
-              <tr key={i}>
-                <td>{d.grade}</td>
-                <td>{d.date}</td>
-                <td>{d.avgTemp?.toFixed(2)}</td>
-                <td>{d.avgCurrent?.toFixed(2)}</td>
-                <td>{d.avgLevel?.toFixed(2)}</td>
-                <td style={{ color: getColor(d.status) }}>{d.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  <tbody>
+    {history.map((d, i) => (
+      <tr key={i} style={styles.tableRow}>
+        <td>{d.grade}</td>
+        <td>{d.date}</td>
+        <td>{d.avgTemp?.toFixed(2)}</td>
+        <td>{d.avgCurrent?.toFixed(2)}</td>
+        <td>{d.avgLevel?.toFixed(2)}</td>
+        <td>{d.production}</td>
+        <td>{d.barytes}</td>
+        <td style={{ color: getColor(d.status), fontWeight: "bold" }}>
+          {d.status}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
       </div>
     </div>
   );
 }
 
-/* INPUT COMPONENT */
+/* COMPONENT */
 const Input = ({ label, ...props }) => (
   <div style={styles.inputBox}>
     <label style={styles.label}>{label}</label>
@@ -173,7 +219,6 @@ const Input = ({ label, ...props }) => (
   </div>
 );
 
-/* STATUS COLOR */
 const getColor = (s) => {
   if (s === "DANGER") return "#ff4d4d";
   if (s === "CRITICAL") return "#ffa500";
@@ -181,7 +226,7 @@ const getColor = (s) => {
   return "#00ff9f";
 };
 
-/* STYLES */
+/* SAME UI STYLE */
 const styles = {
   page: {
     background: "radial-gradient(circle at top,#0a0f2c,#020617)",
@@ -195,7 +240,7 @@ const styles = {
     textAlign: "center",
     color: "#00eaff",
     marginBottom: "20px",
-    letterSpacing: "1px",
+    letterSpacing: "2px",
   },
 
   topGrid: {
@@ -205,63 +250,73 @@ const styles = {
   },
 
   glassCard: {
-    background: "rgba(15,23,42,0.6)",
-    backdropFilter: "blur(10px)",
-    borderRadius: "16px",
-    padding: "20px",
-    boxShadow: "0 0 25px rgba(0,255,255,0.2)",
-    border: "1px solid rgba(255,255,255,0.05)",
-  },
+  background: "rgba(15,23,42,0.6)",
+  backdropFilter: "blur(12px)",
+  borderRadius: "16px",
+  padding: "20px",
+  boxShadow: "0 0 20px rgba(0,255,255,0.15)",
+},  // ✅ ADD THIS COMMA
 
-  kpiGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(3,1fr)",
-    gap: "10px",
-  },
+mainGrid: {
+  display: "grid",
+  gridTemplateColumns: "1fr 1fr 1fr",
+  gap: "10px",
+},
 
-  inputBox: {
-    display: "flex",
-    flexDirection: "column",
-  },
+  row: { display: "flex", gap: "10px" },
 
-  label: {
-    fontSize: "11px",
-    color: "#94a3b8",
-    marginBottom: "3px",
-  },
+  sub: { color: "#94a3b8" },
+
+  inputBox: { display: "flex", flexDirection: "column" },
+
+  label: { fontSize: "11px", color: "#94a3b8" },
 
   input: {
-    padding: "10px",
-    borderRadius: "8px",
+    padding: "8px",
+    borderRadius: "6px",
     border: "none",
     background: "#020617",
     color: "white",
   },
 
   primaryBtn: {
-    marginTop: "15px",
-    padding: "12px",
+    marginTop: "10px",
+    padding: "10px",
     width: "100%",
-    background: "linear-gradient(90deg,#00eaff,#6366f1)",
-    border: "none",
-    borderRadius: "10px",
-    color: "white",
-    fontWeight: "bold",
+    background: "#00eaff",
+    borderRadius: "8px",
   },
 
   dangerBtn: {
-    marginTop: "10px",
-    padding: "12px",
+    marginTop: "5px",
+    padding: "10px",
     width: "100%",
     background: "#ef4444",
-    border: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     color: "white",
-    fontWeight: "bold",
   },
 
   table: {
-    width: "100%",
-    borderCollapse: "collapse",
-  },
+  width: "100%",
+  borderCollapse: "collapse",
+  textAlign: "center",
+},
+
+th: {
+  padding: "12px",
+  color: "#94a3b8",
+  fontSize: "14px",
+  borderBottom: "1px solid #1e293b",
+},
+
+td: {
+  padding: "12px",
+  fontSize: "14px",
+  borderBottom: "1px solid #0f172a",
+},
+
+// Apply to all th & td
+tableRow: {
+  whiteSpace: "nowrap",   // 🔥 prevents wrapping
+},
 };
