@@ -11,14 +11,16 @@ import {
 
 export default function App() {
   const [data, setData] = useState({
-    grade: "",
-    date: "",
-    t1: "", t2: "", t3: "",
-    i1: "", i2: "", i3: "",
-    l1: "", l2: "", l3: "",
-    production: "",
-    barytes: "",
-  });
+  grade: "",
+  date: "",
+  t1: "", t2: "", t3: "",
+  i1: "", i2: "", i3: "",
+  l1: "", l2: "", l3: "",
+  production: "",
+  barytes: "",
+  quartz: "",          // ✅ NEW
+  charcoal: "",        // ✅ NEW
+});
 
   const [history, setHistory] = useState([]);
 
@@ -64,14 +66,16 @@ export default function App() {
     if (avgLevel < 80 || avgLevel > 100) status = "WARNING";
 
     const newEntry = {
-      ...data,
-      avgTemp,
-      avgCurrent,
-      avgLevel,
-      production: +data.production || 0,
-      barytes: +data.barytes || 0,
-      status,
-    };
+  ...data,
+  avgTemp,
+  avgCurrent,
+  avgLevel,
+  production: +data.production || 0,
+  barytes: +data.barytes || 0,
+  quartz: +data.quartz || 0,        // ✅ NEW
+  charcoal: +data.charcoal || 0,    // ✅ NEW
+  status,
+};
 
     setHistory((prev) => {
       const updated = [...prev, newEntry];
@@ -80,14 +84,16 @@ export default function App() {
     });
 
     setData({
-      grade: "",
-      date: "",
-      t1: "", t2: "", t3: "",
-      i1: "", i2: "", i3: "",
-      l1: "", l2: "", l3: "",
-      production: "",
-      barytes: "",
-    });
+  grade: "",
+  date: "",
+  t1: "", t2: "", t3: "",
+  i1: "", i2: "", i3: "",
+  l1: "", l2: "", l3: "",
+  production: "",
+  barytes: "",
+  quartz: "",        // ✅ NEW
+  charcoal: "",      // ✅ NEW
+});
   };
 
   const clearData = () => {
@@ -147,9 +153,14 @@ export default function App() {
           </div>
 
           <div style={styles.row}>
-            <Input label="Production (kgs)" name="production" value={data.production} onChange={handleChange} />
-            <Input label="Barytes (kgs)" name="barytes" value={data.barytes} onChange={handleChange} />
-          </div>
+  <Input label="Production (kgs)" name="production" value={data.production} onChange={handleChange} />
+  <Input label="Barytes (kgs)" name="barytes" value={data.barytes} onChange={handleChange} />
+</div>
+
+<div style={styles.row}>
+  <Input label="Quartz (kgs)" name="quartz" value={data.quartz} onChange={handleChange} />
+  <Input label="Charcoal (kgs)" name="charcoal" value={data.charcoal} onChange={handleChange} />
+</div>
 
           <button style={styles.primaryBtn} onClick={analyze}>Analyze</button>
           <button style={styles.dangerBtn} onClick={clearData}>Clear Data</button>
@@ -186,6 +197,8 @@ export default function App() {
       <th>Production</th>
       <th>Barytes</th>
       <th>Status</th>
+      <th>Quartz</th>
+      <th>Charcoal</th>
     </tr>
   </thead>
 
@@ -199,6 +212,8 @@ export default function App() {
         <td>{d.avgLevel?.toFixed(2)}</td>
         <td>{d.production}</td>
         <td>{d.barytes}</td>
+        <td>{d.quartz}</td>
+        <td>{d.charcoal}</td>
         <td style={{ color: getColor(d.status), fontWeight: "bold" }}>
           {d.status}
         </td>
