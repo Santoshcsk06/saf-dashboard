@@ -196,9 +196,9 @@ export default function App() {
       <th>Level</th>
       <th>Production</th>
       <th>Barytes</th>
-      <th>Status</th>
       <th>Quartz</th>
       <th>Charcoal</th>
+      <th>Status</th>
     </tr>
   </thead>
 
